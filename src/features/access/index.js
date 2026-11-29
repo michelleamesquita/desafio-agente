@@ -1,7 +1,7 @@
 'use strict';
 const { newId } = require('../../core/ids');
 const { esc, layout } = require('../../core/html');
-const { html, json, redirect, withCookie } = require('../../core/http');
+const { html, json, redirect, withCookie, requireRole } = require('../../core/http');
 const { hashPassword, verifyPassword } = require('./passwords');
 const { COOKIE, createToken, verifyToken, readCookie, setCookie, clearCookie } = require('./session');
 const { runSeed } = require('./seed');
@@ -51,6 +51,11 @@ module.exports = {
     app.router.add('GET', '/', (ctx) =>
       html(200, layout({ title: 'Catraca', user: ctx.user, body: '<p>Ingressos para eventos pequenos.</p>' })),
     );
+
+    // Area do organizador provisoria (guarda por papel, R13); a F02 a substitui pela lista de eventos.
+    app.router.add('GET', '/organizer', requireRole('organizer', (ctx) =>
+      html(200, layout({ title: 'Área do organizador', user: ctx.user, body: '<p>Seus eventos aparecerão aqui.</p>' })),
+    ));
 
     app.router.add('GET', '/signup', (ctx) =>
       ctx.user ? redirect(homeFor(ctx.user)) : html(200, formPage('signup', { user: ctx.user })),

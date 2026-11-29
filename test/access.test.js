@@ -79,3 +79,13 @@ test('cookie adulterado nao autentica', async () => {
     assert.doesNotMatch((await c.get('/')).text, /Participante Seed/);
   } finally { await t.close(); }
 });
+
+test('/organizer (placeholder da F01): visitante 302, participante 403, organizador 200', async () => {
+  const t = await startApp();
+  try {
+    const v = await t.client().get('/organizer');
+    assert.equal(v.status, 302);
+    assert.equal((await (await t.loginAs('participant')).get('/organizer')).status, 403);
+    assert.equal((await (await t.loginAs('organizerB')).get('/organizer')).status, 200);
+  } finally { await t.close(); }
+});
