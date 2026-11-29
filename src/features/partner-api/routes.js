@@ -47,6 +47,13 @@ function registerRoutes(app) {
     return json(200, list);
   });
 
+  // GET /api/partner/tickets/:ticketId -> ingresso de qualquer canal de venda
+  route('GET', '/tickets/:ticketId', (ctx) => {
+    const t = services.purchasing.getTicket(ctx.params.ticketId);
+    if (!t) return json(404, { error: 'ticket_not_found' });
+    return json(200, { ticketId: t.id, code: t.code, eventId: t.eventId, status: t.status, checkedIn: t.checkedIn });
+  });
+
   // Qualquer outra rota sob /api/partner (apos a chave) -> 404 not_found.
   // Registradas por ultimo: o roteador usa a primeira rota que casa.
   const notFound = () => json(404, { error: 'not_found' });
