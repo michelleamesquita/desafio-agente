@@ -71,7 +71,7 @@ function metric(html, key) {
   const i = html.indexOf(`data-metric="${key}"`);
   if (i < 0) return null;
   const end = html.indexOf('</li>', i);
-  const text = strip(html.slice(i, end < 0 ? undefined : end)).replace(/^[^>]*>/, '');
+  const text = strip(html.slice(i, end < 0 ? undefined : end)).replace(/^[^>]*>/, '').trim();
   return text.replace(/^(Confirmados|Pendentes|Check-ins|Vagas dispon[ií]veis|Receita|Estornados)\s*/i, '').trim();
 }
 async function panel(browser, id) {
