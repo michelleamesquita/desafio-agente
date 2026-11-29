@@ -4,3 +4,4 @@ data/
 *.db-journal
 .DS_Store
 .worktrees/
+.dccache
