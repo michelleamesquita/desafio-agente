@@ -31,22 +31,25 @@
       "id": "F04",
       "name": "Vitrine e Meus ingressos",
       "wave": 4,
-      "status": "pending",
-      "latestReport": null
+      "status": "done",
+      "latestReport": "docs/features/F04-vitrine-ingressos/reports/2026-11-29-0958-eval-01.md",
+      "pr": "https://github.com/michelleamesquita/desafio-agente/pull/4"
     },
     {
       "id": "F05",
       "name": "API de parceiros",
       "wave": 4,
-      "status": "pending",
-      "latestReport": null
+      "status": "done",
+      "latestReport": "docs/features/F05-api-parceiros/reports/2026-11-29-1006-eval-02.md",
+      "pr": "https://github.com/michelleamesquita/desafio-agente/pull/5"
     },
     {
       "id": "F06",
       "name": "Check-in",
       "wave": 4,
-      "status": "pending",
-      "latestReport": null
+      "status": "done",
+      "latestReport": "docs/features/F06-checkin/reports/2026-11-29-0954-eval-01.md",
+      "pr": "https://github.com/michelleamesquita/desafio-agente/pull/6"
     },
     {
       "id": "F07",
