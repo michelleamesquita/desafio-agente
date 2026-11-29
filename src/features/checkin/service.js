@@ -10,9 +10,13 @@ const MESSAGES = {
 
 const reply = (result) => ({ result, message: MESSAGES[result] });
 
-/** Codigo digitado -> forma canonica (trim + maiusculas). Entrada nao textual vira vazio. */
+const MAX_CODE_LEN = 64;
+
+/** Codigo digitado -> forma canonica (trim + maiusculas). Entrada nao textual ou absurda vira vazio (invalido). */
 function normalizeCode(raw) {
-  return typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+  if (typeof raw !== 'string' || raw.length > MAX_CODE_LEN * 4) return '';
+  const code = raw.trim().toUpperCase();
+  return code.length <= MAX_CODE_LEN ? code : '';
 }
 
 function createService(app) {
@@ -25,6 +29,7 @@ function createService(app) {
    */
   function attempt(eventId, rawCode) {
     const code = normalizeCode(rawCode);
+    if (typeof eventId !== 'string') return reply('invalid');
     return app.tx(() => {
       const ticket = code ? db.prepare('SELECT id, event_id, status, checked_in FROM tickets WHERE code = ?').get(code) : null;
       if (!ticket || ticket.event_id !== eventId) return reply('invalid');
