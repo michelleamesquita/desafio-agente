@@ -3,13 +3,62 @@
   "updatedAt": "2026-11-29",
   "notes": "Fonte de verdade do progresso entre sessões. status: pending | in_progress | evaluating | done.",
   "features": [
-    { "id": "F01", "name": "Plataforma e acesso",     "wave": 1, "status": "pending", "latestReport": null },
-    { "id": "F02", "name": "Eventos e vagas",         "wave": 2, "status": "pending", "latestReport": null },
-    { "id": "F03", "name": "Compra e gateway",        "wave": 3, "status": "pending", "latestReport": null },
-    { "id": "F04", "name": "Vitrine e Meus ingressos","wave": 4, "status": "pending", "latestReport": null },
-    { "id": "F05", "name": "API de parceiros",        "wave": 4, "status": "pending", "latestReport": null },
-    { "id": "F06", "name": "Check-in",                "wave": 4, "status": "pending", "latestReport": null },
-    { "id": "F07", "name": "Cancelamento",            "wave": 5, "status": "pending", "latestReport": null },
-    { "id": "F08", "name": "Painel",                  "wave": 5, "status": "pending", "latestReport": null }
+    {
+      "id": "F01",
+      "name": "Plataforma e acesso",
+      "wave": 1,
+      "status": "done",
+      "latestReport": "docs/features/F01-plataforma-acesso/reports/2026-11-29-0915-eval-02.md",
+      "pr": "https://github.com/michelleamesquita/desafio-agente/pull/1"
+    },
+    {
+      "id": "F02",
+      "name": "Eventos e vagas",
+      "wave": 2,
+      "status": "pending",
+      "latestReport": null
+    },
+    {
+      "id": "F03",
+      "name": "Compra e gateway",
+      "wave": 3,
+      "status": "pending",
+      "latestReport": null
+    },
+    {
+      "id": "F04",
+      "name": "Vitrine e Meus ingressos",
+      "wave": 4,
+      "status": "pending",
+      "latestReport": null
+    },
+    {
+      "id": "F05",
+      "name": "API de parceiros",
+      "wave": 4,
+      "status": "pending",
+      "latestReport": null
+    },
+    {
+      "id": "F06",
+      "name": "Check-in",
+      "wave": 4,
+      "status": "pending",
+      "latestReport": null
+    },
+    {
+      "id": "F07",
+      "name": "Cancelamento",
+      "wave": 5,
+      "status": "pending",
+      "latestReport": null
+    },
+    {
+      "id": "F08",
+      "name": "Painel",
+      "wave": 5,
+      "status": "pending",
+      "latestReport": null
+    }
   ]
 }
