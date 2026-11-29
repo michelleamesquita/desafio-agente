@@ -6,4 +6,5 @@ module.exports = [
   require('./access'),
   require('./events'),
   require('./purchasing'),
+  require('./partner-api'),
 ];
