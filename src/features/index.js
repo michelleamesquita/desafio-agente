@@ -4,4 +4,5 @@
 // (Se um merge conflitar neste arquivo, mantenha todas as linhas.)
 module.exports = [
   require('./access'),
+  require('./events'),
 ];
