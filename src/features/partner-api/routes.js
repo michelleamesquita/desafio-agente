@@ -54,6 +54,23 @@ function registerRoutes(app) {
     return json(200, { ticketId: t.id, code: t.code, eventId: t.eventId, status: t.status, checkedIn: t.checkedIn });
   });
 
+  // POST /api/partner/events/:eventId/purchases -> 202 | 422 | 404 | 409
+  // A ordem 422 -> 404 -> 409 e aplicada por purchasing.purchase (corpo invalido vence evento inexistente).
+  route('POST', '/events/:eventId/purchases', (ctx) => {
+    if (ctx.bodyInvalid || !ctx.body || typeof ctx.body !== 'object') return json(422, { error: 'invalid_request' });
+    const { buyerEmail, cardNumber } = ctx.body;
+    const r = services.purchasing.purchase({
+      eventId: ctx.params.eventId,
+      buyerEmail,
+      cardNumber,
+      channel: 'partner',
+      userId: null,
+    });
+    if (r.ok) return json(202, { ticketId: r.ticket.id, code: r.ticket.code, status: 'pending' });
+    const status = { invalid_request: 422, event_not_available: 404, sold_out: 409 }[r.error] || 500;
+    return json(status, { error: status === 500 ? 'internal' : r.error });
+  });
+
   // Qualquer outra rota sob /api/partner (apos a chave) -> 404 not_found.
   // Registradas por ultimo: o roteador usa a primeira rota que casa.
   const notFound = () => json(404, { error: 'not_found' });
