@@ -55,15 +55,17 @@
       "id": "F07",
       "name": "Cancelamento",
       "wave": 5,
-      "status": "pending",
-      "latestReport": null
+      "status": "done",
+      "latestReport": "docs/features/F07-cancelamento/reports/2026-11-29-1016-eval-01.md",
+      "pr": "https://github.com/michelleamesquita/desafio-agente/pull/7"
     },
     {
       "id": "F08",
       "name": "Painel",
       "wave": 5,
-      "status": "pending",
-      "latestReport": null
+      "status": "done",
+      "latestReport": "docs/features/F08-painel/reports/2026-11-29-1012-eval-01.md",
+      "pr": "https://github.com/michelleamesquita/desafio-agente/pull/8"
     }
   ]
 }
