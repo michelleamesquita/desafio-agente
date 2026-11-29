@@ -16,7 +16,7 @@
 | C04 | Criar rascunho, publicado, publicado+cancelado; listar | só o publicado não cancelado; `availableSeats` = lotação − (pendentes+confirmados); `priceCents` = preço em centavos |
 | C05 | Resposta da compra (C01) | `code` com 8 caracteres e único entre compras; `status:"pending"` |
 | C06 | Evento novo lotação 5; `seq 30 \| xargs -P 30 -I{} curl -s -o /dev/null -w "%{http_code}\n" -X POST ... \| sort \| uniq -c`; repetir em outro evento novo (2 rodadas; a 2ª rodada fora dos testes automatizados) | `5 202` e `25 409` em cada rodada |
-| C07 | Cross F03: ticket de compra da API com `...0001` → `GET ticket` pending→confirmed; com `...0002` → declined e `availableSeats` volta; ticket comprado pela vitrine (cookie de participante) consultado pela API | status e `checkedIn:false` corretos; ingresso web visível na API |
+| C07 | Cross F03: ticket de compra da API com `...0001` → `GET ticket` pending→confirmed; com `...0002` → declined e `availableSeats` volta; ticket de **outro canal** consultado pela API: criado com `app.services.purchasing.purchase({channel:'web', userId, ...})` sobre o mesmo banco (a vitrine é a F04, que pode não existir na branch avaliada; se existir no commit avaliado, comprar também pela vitrine com cookie de participante) | status e `checkedIn:false` corretos; ingresso `web` visível na API com o mesmo formato |
 | C08 | Cross F02: evento criado/publicado pela F02 aparece; rascunho não; ao esgotar, `availableSeats` 0 e igual a `events.availableSeats` | conforme |
 | C09 | `node --test test/partner-api.test.js` | passa |
 

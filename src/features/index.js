@@ -8,4 +8,5 @@ module.exports = [
   require('./purchasing'),
   require('./storefront'),
   require('./checkin'),
+  require('./partner-api'),
 ];
