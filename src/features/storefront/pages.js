@@ -1,0 +1,43 @@
+'use strict';
+const { esc, layout } = require('../../core/html');
+const { formatBRL } = require('../../core/money');
+const { formatBr } = require('../../core/dates');
+
+const SOLD_OUT = 'Ingressos esgotados';
+
+/** Bloco de compra: formulario com cartao, ou o texto de esgotado quando nao ha vagas. */
+function buyBlock(event, available, { error = '' } = {}) {
+  if (available <= 0) return `<p class="error"><strong>${SOLD_OUT}</strong></p>`;
+  return `${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
+<form method="post" action="/events/${esc(encodeURIComponent(event.id))}/buy">
+<label>Número do cartão (16 dígitos, sem espaços)
+<input name="cardNumber" inputmode="numeric" pattern="[0-9]{16}" maxlength="16" minlength="16" required autocomplete="off"></label>
+<button type="submit">Comprar ingresso</button>
+</form>
+<p><small>Cartões de teste: final 0001 aprova (em 2 a 5 s); final 0002 recusa (em 2 a 5 s); final 0003 confirma após 30 a 40 s. Ex.: 4000000000000001.</small></p>`;
+}
+
+function eventSummary(event, available) {
+  return `<ul>
+<li>Data: ${esc(formatBr(event.startsAt))}</li>
+<li>Local: ${esc(event.location)}</li>
+<li>Preço: ${esc(formatBRL(event.priceCents))}</li>
+<li>Vagas: ${esc(available)}</li>
+</ul>`;
+}
+
+/** Vitrine publica. `items` = [{ event, available }]. */
+function storefrontPage(user, items) {
+  const body = items.length
+    ? items
+        .map(({ event, available }) => `<section>
+<h2><a href="/events/${esc(encodeURIComponent(event.id))}">${esc(event.name)}</a></h2>
+${eventSummary(event, available)}
+${available <= 0 ? `<p class="error"><strong>${SOLD_OUT}</strong></p>` : `<p><a href="/events/${esc(encodeURIComponent(event.id))}">Comprar ingresso</a></p>`}
+</section>`)
+        .join('\n')
+    : '<p>Nenhum evento disponível no momento.</p>';
+  return layout({ title: 'Eventos', user, body });
+}
+
+module.exports = { SOLD_OUT, buyBlock, eventSummary, storefrontPage };
