@@ -49,4 +49,25 @@ ${buyBlock(event, available, opts)}
   return layout({ title: event.name, user, body });
 }
 
-module.exports = { SOLD_OUT, CARD_ERROR, buyBlock, eventSummary, storefrontPage, eventPage };
+/** "Meus ingressos": evento, status (rotulo) e codigo; check-in aparece a parte. */
+function myTicketsPage(user, tickets, statusLabel) {
+  const rows = tickets
+    .map((t) => `<tr>
+<td><a href="/events/${esc(encodeURIComponent(t.eventId))}">${esc(t.eventName)}</a></td>
+<td>${esc(statusLabel(t.status))}${t.checkedIn ? ' <small>(check-in realizado)</small>' : ''}</td>
+<td><code>${esc(t.code)}</code></td>
+</tr>`)
+    .join('\n');
+  const body = tickets.length
+    ? `<table><thead><tr><th>Evento</th><th>Status</th><th>Código</th></tr></thead><tbody>
+${rows}
+</tbody></table>`
+    : '<p>Você ainda não comprou ingressos. <a href="/">Ver eventos</a></p>';
+  return layout({
+    title: 'Meus ingressos',
+    user,
+    body: `${body}\n<p><small>Dica: recarregue a página para ver o status atualizado.</small></p>`,
+  });
+}
+
+module.exports = { SOLD_OUT, CARD_ERROR, buyBlock, eventSummary, storefrontPage, eventPage, myTicketsPage };

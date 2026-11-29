@@ -1,6 +1,6 @@
 'use strict';
-const { html, redirect, page } = require('../../core/http');
-const { storefrontPage, eventPage, CARD_ERROR } = require('./pages');
+const { html, redirect, page, requireRole } = require('../../core/http');
+const { storefrontPage, eventPage, myTicketsPage, CARD_ERROR } = require('./pages');
 
 module.exports = {
   name: 'storefront',
@@ -50,5 +50,10 @@ module.exports = {
       if (result.error === 'sold_out') return html(409, eventPage(ctx.user, event, 0)); // sold_out: nunca reexibe o formulário
       return html(422, eventPage(ctx.user, event, seats(id), { error: CARD_ERROR }));
     });
+
+    app.router.add('GET', '/my-tickets', requireRole('participant', (ctx) => {
+      const { purchasing } = app.services;
+      return html(200, myTicketsPage(ctx.user, purchasing.listByUser(ctx.user.id), purchasing.statusLabel));
+    }));
   },
 };
