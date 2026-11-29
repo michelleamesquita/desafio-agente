@@ -15,8 +15,9 @@
       "id": "F02",
       "name": "Eventos e vagas",
       "wave": 2,
-      "status": "pending",
-      "latestReport": null
+      "status": "done",
+      "latestReport": "docs/features/F02-eventos-vagas/reports/2026-11-29-0937-eval-01.md",
+      "pr": "https://github.com/michelleamesquita/desafio-agente/pull/2"
     },
     {
       "id": "F03",
