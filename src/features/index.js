@@ -10,4 +10,5 @@ module.exports = [
   require('./checkin'),
   require('./partner-api'),
   require('./cancellation'),
+  require('./dashboard'),
 ];
