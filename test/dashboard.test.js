@@ -145,3 +145,199 @@ test('compute: receita usa o preço pago congelado, não o preço atual do event
   assert.equal(app.services.dashboard.compute(ev.id).revenueCents, 10000);
   app.close();
 });
+
+// ---------- painel na página de gestão (HTTP) ----------
+
+test('C01/F08-A1: gestão de evento novo mostra os 6 rótulos exatos com 0,0,0,3,R$ 0,00,0', async () => {
+  const s = await startApp();
+  try {
+    const ev = createEvent(s.app, { capacity: 3, price: '100,00' });
+    const org = await s.loginAs('organizerA');
+    const r = await org.get(`/organizer/events/${ev.id}`);
+    assert.equal(r.status, 200);
+    assert.deepEqual(metrics(r.text), {
+      confirmed: { label: 'Confirmados', value: '0' },
+      pending: { label: 'Pendentes', value: '0' },
+      checkins: { label: 'Check-ins', value: '0' },
+      available: { label: 'Vagas disponíveis', value: '3' },
+      revenue: { label: 'Receita', value: 'R$ 0,00' },
+      refunded: { label: 'Estornados', value: '0' },
+    });
+  } finally {
+    await s.close();
+  }
+});
+
+test('C02/F08-A1/A2: fluxo do avaliador — lotação 3, R$ 100,00, 2 compras, preço R$ 150,00 e lotação 3, 3ª compra ⇒ R$ 350,00', async () => {
+  const s = await startApp();
+  try {
+    const ev = createEvent(s.app, { capacity: 2, price: '100,00' });
+    const org = await s.loginAs('organizerA');
+    const part = await s.loginAs('participant');
+
+    assert.equal((await part.post(`/events/${ev.id}/buy`, { cardNumber: CARD('0001') })).status, 302);
+    assert.equal((await partnerBuy(s, ev.id)).status, 202);
+
+    const edit = await org.post(`/organizer/events/${ev.id}/edit`, {
+      name: 'Show', location: 'Bar', startsAt: futureLocal(30), capacity: '3', price: '150,00',
+    });
+    assert.equal(edit.status, 302);
+
+    assert.equal((await partnerBuy(s, ev.id)).status, 202);
+
+    const done = await waitFor(async () => (values((await org.get(`/organizer/events/${ev.id}`)).text).confirmed === '3'));
+    assert.ok(done, 'três confirmados após o gateway');
+    const v = values((await org.get(`/organizer/events/${ev.id}`)).text);
+    assert.deepEqual(v, {
+      confirmed: '3', pending: '0', checkins: '0', available: '0', revenue: 'R$ 350,00', refunded: '0',
+    });
+  } finally {
+    await s.close();
+  }
+});
+
+test('C03/F08-A3: check-in real pela F06 sobe Check-ins em 1 e Confirmados continua igual', async () => {
+  const s = await startApp();
+  try {
+    const ev = createEvent(s.app, { capacity: 3 });
+    const org = await s.loginAs('organizerA');
+    const codes = [insertTicket(s.app, ev.id, 'confirmed'), insertTicket(s.app, ev.id, 'confirmed'), insertTicket(s.app, ev.id, 'confirmed')];
+
+    const r = await org.post(`/organizer/events/${ev.id}/checkin`, { code: codes[0] });
+    assert.equal(r.status, 200);
+    assert.match(r.text, /Entrada liberada/);
+    // a propria resposta do check-in (re-renderiza a gestao) ja traz o painel atualizado
+    assert.equal(values(r.text).checkins, '1');
+    assert.equal(values(r.text).confirmed, '3');
+
+    const v = values((await org.get(`/organizer/events/${ev.id}`)).text);
+    assert.equal(v.checkins, '1');
+    assert.equal(v.confirmed, '3');
+    assert.equal(v.revenue, 'R$ 300,00');
+
+    // segunda tentativa do mesmo código não duplica
+    await org.post(`/organizer/events/${ev.id}/checkin`, { code: codes[0] });
+    assert.equal(values((await org.get(`/organizer/events/${ev.id}`)).text).checkins, '1');
+  } finally {
+    await s.close();
+  }
+});
+
+test('C04/F08-A4: pendente em Pendentes e Vagas; refunded/cancelled fora da receita; evento cancelado ⇒ vagas 0', async () => {
+  const s = await startApp({ gatewayDelayScale: 1 }); // gateway lento: o pendente permanece pendente
+  try {
+    const ev = createEvent(s.app, { capacity: 5, price: '100,00' });
+    const org = await s.loginAs('organizerA');
+    const part = await s.loginAs('participant');
+
+    assert.equal((await part.post(`/events/${ev.id}/buy`, { cardNumber: CARD('0003') })).status, 302);
+    const c1 = insertTicket(s.app, ev.id, 'confirmed');
+    const c2 = insertTicket(s.app, ev.id, 'confirmed');
+    insertTicket(s.app, ev.id, 'confirmed');
+
+    let v = values((await org.get(`/organizer/events/${ev.id}`)).text);
+    assert.deepEqual(v, { confirmed: '3', pending: '1', checkins: '0', available: '1', revenue: 'R$ 300,00', refunded: '0' });
+
+    s.app.db.prepare("UPDATE tickets SET status = 'refunded' WHERE code = ?").run(c1);
+    s.app.db.prepare("UPDATE tickets SET status = 'cancelled' WHERE code = ?").run(c2);
+    v = values((await org.get(`/organizer/events/${ev.id}`)).text);
+    assert.deepEqual(v, { confirmed: '1', pending: '1', checkins: '0', available: '3', revenue: 'R$ 100,00', refunded: '1' });
+
+    s.app.db.prepare("UPDATE events SET status = 'cancelled' WHERE id = ?").run(ev.id);
+    v = values((await org.get(`/organizer/events/${ev.id}`)).text);
+    assert.equal(v.available, '0');
+    assert.equal(v.refunded, '1');
+  } finally {
+    await s.close();
+  }
+});
+
+test('C06/X-F08-F03-1: pendente aparece em Pendentes e depois em Confirmados com a receita; mudar o preço não altera a receita', async () => {
+  const s = await startApp({ gatewayDelayScale: 0.1 }); // aprovacao em ~0,2 a 0,5 s
+  try {
+    const ev = createEvent(s.app, { capacity: 4, price: '80,00' });
+    const org = await s.loginAs('organizerA');
+    const part = await s.loginAs('participant');
+
+    assert.equal((await part.post(`/events/${ev.id}/buy`, { cardNumber: CARD('0001') })).status, 302);
+    const before = values((await org.get(`/organizer/events/${ev.id}`)).text);
+    assert.deepEqual(before, { confirmed: '0', pending: '1', checkins: '0', available: '3', revenue: 'R$ 0,00', refunded: '0' });
+
+    assert.ok(await waitFor(async () => values((await org.get(`/organizer/events/${ev.id}`)).text).confirmed === '1'));
+    s.app.db.prepare('UPDATE events SET price_cents = 20000 WHERE id = ?').run(ev.id);
+    const after = values((await org.get(`/organizer/events/${ev.id}`)).text);
+    assert.deepEqual(after, { confirmed: '1', pending: '0', checkins: '0', available: '3', revenue: 'R$ 80,00', refunded: '0' });
+  } finally {
+    await s.close();
+  }
+});
+
+test('C07/C08: vendas da vitrine (web) e da API de parceiros contam igual no mesmo painel', async () => {
+  const s = await startApp();
+  try {
+    const ev = createEvent(s.app, { capacity: 5, price: '50,00' });
+    const org = await s.loginAs('organizerA');
+    const part = await s.loginAs('participant');
+
+    assert.equal((await part.post(`/events/${ev.id}/buy`, { cardNumber: CARD('0001') })).status, 302);
+    assert.ok(await waitFor(async () => values((await org.get(`/organizer/events/${ev.id}`)).text).confirmed === '1'));
+    assert.deepEqual(
+      values((await org.get(`/organizer/events/${ev.id}`)).text),
+      { confirmed: '1', pending: '0', checkins: '0', available: '4', revenue: 'R$ 50,00', refunded: '0' },
+    );
+
+    assert.equal((await partnerBuy(s, ev.id)).status, 202);
+    assert.ok(await waitFor(async () => values((await org.get(`/organizer/events/${ev.id}`)).text).confirmed === '2'));
+    assert.deepEqual(
+      values((await org.get(`/organizer/events/${ev.id}`)).text),
+      { confirmed: '2', pending: '0', checkins: '0', available: '3', revenue: 'R$ 100,00', refunded: '0' },
+    );
+    const channels = s.app.db.prepare('SELECT channel FROM tickets WHERE event_id = ? ORDER BY channel').all(ev.id).map((r) => r.channel);
+    assert.deepEqual(channels, ['partner', 'web']);
+  } finally {
+    await s.close();
+  }
+});
+
+test('C05/X-F08-F02-1: posse — dono vê o painel; outro organizador 404 sem números; participante 403; visitante 302', async () => {
+  const s = await startApp();
+  try {
+    const ev = createEvent(s.app, { capacity: 3 });
+    insertTicket(s.app, ev.id, 'confirmed', { priceCents: 123400 });
+    const path = `/organizer/events/${ev.id}`;
+
+    const a = await s.loginAs('organizerA');
+    const ok = await a.get(path);
+    assert.equal(ok.status, 200);
+    assert.equal(values(ok.text).revenue, 'R$ 1.234,00');
+
+    const b = await (await s.loginAs('organizerB')).get(path);
+    assert.equal(b.status, 404);
+    assert.deepEqual(metrics(b.text), {});
+    assert.ok(!b.text.includes('1.234,00'));
+    assert.ok(!b.text.includes('data-metric'));
+
+    assert.equal((await (await s.loginAs('participant')).get(path)).status, 403);
+
+    const v = await s.client().get(path);
+    assert.equal(v.status, 302);
+    assert.match(v.location, /^\/login/);
+    assert.ok(!v.text.includes('data-metric'));
+  } finally {
+    await s.close();
+  }
+});
+
+test('painel convive com o painel de check-in na gestão (painel de vendas vem antes)', async () => {
+  const s = await startApp();
+  try {
+    const ev = createEvent(s.app);
+    const org = await s.loginAs('organizerA');
+    const html = (await org.get(`/organizer/events/${ev.id}`)).text;
+    const iDash = html.indexOf('data-metric="confirmed"');
+    const iCheckin = html.indexOf('data-form="checkin"');
+    assert.ok(iDash > 0 && iCheckin > iDash);
+  } finally {
+    await s.close();
+  }
+});
