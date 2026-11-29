@@ -200,3 +200,181 @@ test('X-F07-F03-1: com o agendador real (escala curta), cancelar antes do prazo 
     await s.close();
   }
 });
+
+// ---- HTTP: rota, gestão e cross com F04/F05 ----
+
+const cancelPost = (client, id) => client.post(`/organizer/events/${id}/cancel`, {});
+
+test('C01 (HTTP): rascunho e repetição → 4xx sem mudança; publicado → 302; outro organizador → 404 genérico', async () => {
+  const s = await startApp();
+  try {
+    const a = await s.loginAs('organizerA');
+    const b = await s.loginAs('organizerB');
+    const draft = createEvent(s.app, { publish: false });
+    const pub = createEvent(s.app);
+    const conf = insertTicket(s.app, pub.id, 'confirmed');
+
+    const r1 = await cancelPost(a, draft.id);
+    assert.ok(r1.status >= 400 && r1.status < 500, `rascunho: ${r1.status}`);
+    assert.equal(eventRow(s.app, draft.id).status, 'draft');
+
+    const rb = await cancelPost(b, pub.id);
+    assert.equal(rb.status, 404);
+    assert.doesNotMatch(rb.text, /Show|Bar/);
+    assert.equal(eventRow(s.app, pub.id).status, 'published');
+    assert.equal(ticketStatus(s.app, conf), 'confirmed');
+
+    const ok = await cancelPost(a, pub.id);
+    assert.equal(ok.status, 302);
+    assert.equal(ok.location, `/organizer/events/${pub.id}`);
+    assert.equal(eventRow(s.app, pub.id).status, 'cancelled');
+    assert.equal(ticketStatus(s.app, conf), 'refunded');
+    const cancelledAt = eventRow(s.app, pub.id).cancelled_at;
+
+    const again = await cancelPost(a, pub.id);
+    assert.ok(again.status >= 400 && again.status < 500, `repetição: ${again.status}`);
+    assert.equal(eventRow(s.app, pub.id).cancelled_at, cancelledAt);
+
+    const missing = await cancelPost(a, 'evt_nao_existe');
+    assert.equal(missing.status, 404);
+  } finally {
+    await s.close();
+  }
+});
+
+test('rota exige organizador: visitante → /login (302), participante → 403; nada muda', async () => {
+  const s = await startApp();
+  try {
+    const ev = createEvent(s.app);
+    const anon = await cancelPost(s.client(), ev.id);
+    assert.equal(anon.status, 302);
+    assert.match(anon.location, /^\/login/);
+    const p = await cancelPost(await s.loginAs('participant'), ev.id);
+    assert.equal(p.status, 403);
+    assert.equal(eventRow(s.app, ev.id).status, 'published');
+  } finally {
+    await s.close();
+  }
+});
+
+test('C04 (HTTP): gestão tem botão só se publicado; cancelado sem formulário de edição, com "Evento cancelado"; edit/publish recusados', async () => {
+  const s = await startApp();
+  try {
+    const a = await s.loginAs('organizerA');
+    const draft = createEvent(s.app, { publish: false });
+    const ev = createEvent(s.app);
+
+    const dPage = await a.get(`/organizer/events/${draft.id}`);
+    assert.doesNotMatch(dPage.text, /Cancelar evento/);
+
+    const before = await a.get(`/organizer/events/${ev.id}`);
+    assert.match(before.text, /Cancelar evento/);
+    assert.match(before.text, new RegExp(`action="/organizer/events/${ev.id}/cancel"`));
+    assert.match(before.text, new RegExp(`action="/organizer/events/${ev.id}/edit"`));
+
+    assert.equal((await cancelPost(a, ev.id)).status, 302);
+
+    const after = await a.get(`/organizer/events/${ev.id}`);
+    assert.equal(after.status, 200);
+    assert.match(after.text, /Evento cancelado/);
+    assert.doesNotMatch(after.text, /Cancelar evento/);
+    assert.doesNotMatch(after.text, /\/edit"/, 'sem formulário de edição');
+    assert.doesNotMatch(after.text, /\/publish"/);
+
+    const edit = await a.post(`/organizer/events/${ev.id}/edit`, { name: 'Novo', location: 'Y', startsAt: futureLocal(10), capacity: '9', price: '10,00' });
+    assert.ok(edit.status >= 400 && edit.status < 500, `edit: ${edit.status}`);
+    const pub = await a.post(`/organizer/events/${ev.id}/publish`, {});
+    assert.ok(pub.status >= 400 && pub.status < 500, `publish: ${pub.status}`);
+    assert.equal(eventRow(s.app, ev.id).status, 'cancelled');
+    assert.equal(eventRow(s.app, ev.id).name, 'Show');
+
+    const again = await cancelPost(a, ev.id);
+    assert.ok(again.status >= 400 && again.status < 500);
+    assert.match(again.text, /já está cancelado/);
+  } finally {
+    await s.close();
+  }
+});
+
+test('C08 (F04): vitrine não lista o evento cancelado e /events/:id não oferece compra', async () => {
+  const s = await startApp();
+  try {
+    const a = await s.loginAs('organizerA');
+    const ev = createEvent(s.app);
+    const keep = createEvent(s.app);
+    s.app.db.prepare("UPDATE events SET name = 'Evento Mantido' WHERE id = ?").run(keep.id);
+    s.app.db.prepare("UPDATE events SET name = 'Evento Cancelado X' WHERE id = ?").run(ev.id);
+
+    const home1 = await s.client().get('/');
+    assert.match(home1.text, /Evento Cancelado X/);
+    await cancelPost(a, ev.id);
+
+    const home2 = await s.client().get('/');
+    assert.doesNotMatch(home2.text, /Evento Cancelado X/);
+    assert.match(home2.text, /Evento Mantido/);
+
+    const detail = await s.client().get(`/events/${ev.id}`);
+    assert.equal(detail.status, 404);
+    assert.doesNotMatch(detail.text, /Comprar ingresso|cardNumber/);
+
+    const p = await s.loginAs('participant');
+    const buy = await p.post(`/events/${ev.id}/buy`, { cardNumber: CARD('0001') });
+    assert.equal(buy.status, 404);
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) AS n FROM tickets WHERE event_id = ?').get(ev.id).n, 0);
+  } finally {
+    await s.close();
+  }
+});
+
+test('C09 (F05): API não lista o evento cancelado e POST purchases → 404 {"error":"event_not_available"}', async () => {
+  const s = await startApp();
+  try {
+    const a = await s.loginAs('organizerA');
+    const ev = createEvent(s.app);
+    const api = (method, path, json) => s.client().request(method, `/api/partner${path}`, { headers: KEY, json });
+
+    assert.ok((await api('GET', '/events')).json().some((e) => e.id === ev.id));
+    const t5 = (await api('POST', `/events/${ev.id}/purchases`, { ...GOOD, cardNumber: CARD('0003') })).json();
+    const t6 = (await api('POST', `/events/${ev.id}/purchases`, GOOD)).json();
+    assert.ok(t5.ticketId && t6.ticketId);
+
+    assert.equal((await cancelPost(a, ev.id)).status, 302);
+
+    assert.equal((await api('GET', '/events')).json().some((e) => e.id === ev.id), false);
+    const buy = await api('POST', `/events/${ev.id}/purchases`, GOOD);
+    assert.equal(buy.status, 404);
+    assert.deepEqual(buy.json(), { error: 'event_not_available' });
+    assert.equal(s.app.services.events.availableSeats(ev.id), 0);
+
+    // C02: imediato; C07: a resposta tardia (cartão 0001, escala 0.02 → ≤100 ms) não sobrescreve
+    await sleep(400);
+    assert.equal((await api('GET', `/tickets/${t5.ticketId}`)).json().status, 'cancelled');
+    assert.equal((await api('GET', `/tickets/${t6.ticketId}`)).json().status, 'cancelled');
+  } finally {
+    await s.close();
+  }
+});
+
+test('C02 (API): confirmado vira refunded e pendente vira cancelled imediatamente', async () => {
+  const s = await startApp();
+  try {
+    const a = await s.loginAs('organizerA');
+    const ev = createEvent(s.app);
+    const api = (method, path, json) => s.client().request(method, `/api/partner${path}`, { headers: KEY, json });
+    const t6 = (await api('POST', `/events/${ev.id}/purchases`, GOOD)).json();
+    const t5 = (await api('POST', `/events/${ev.id}/purchases`, { ...GOOD, cardNumber: CARD('0003') })).json();
+
+    const end = Date.now() + 3000;
+    while (Date.now() < end && (await api('GET', `/tickets/${t6.ticketId}`)).json().status !== 'confirmed') await sleep(25);
+    assert.equal((await api('GET', `/tickets/${t6.ticketId}`)).json().status, 'confirmed');
+    assert.equal((await api('GET', `/tickets/${t5.ticketId}`)).json().status, 'pending');
+
+    const t0 = Date.now();
+    assert.equal((await cancelPost(a, ev.id)).status, 302);
+    assert.equal((await api('GET', `/tickets/${t6.ticketId}`)).json().status, 'refunded');
+    assert.equal((await api('GET', `/tickets/${t5.ticketId}`)).json().status, 'cancelled');
+    assert.ok(Date.now() - t0 < 10000);
+  } finally {
+    await s.close();
+  }
+});
