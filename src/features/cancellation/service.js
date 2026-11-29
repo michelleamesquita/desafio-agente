@@ -6,10 +6,12 @@ function createService(app) {
   /**
    * Cancelamento de evento (R11), irreversivel. Tudo em UMA transacao (BEGIN IMMEDIATE):
    * evento publicado do dono -> cancelled (+ cancelled_at); confirmados -> refunded; pendentes -> cancelled.
+   * Rascunho e evento ja cancelado sao recusados sem alterar nada; declined/cancelled/refunded nao sao tocados.
    * Resposta tardia do gateway nao reverte nada: resolveDue (F03) so atualiza WHERE status = 'pending'.
    * @returns {{ok:true}|{ok:false,error:'not_found'|'not_cancellable'}}
    */
   function cancel(orgId, eventId) {
+    if (typeof orgId !== 'string' || typeof eventId !== 'string' || !orgId || !eventId) return { ok: false, error: 'not_found' };
     return app.tx(() => {
       const event = app.services.events.getOwned(orgId, eventId);
       if (!event) return { ok: false, error: 'not_found' };
