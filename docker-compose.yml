@@ -1,0 +1,25 @@
+name: catraca
+services:
+  web:
+    build: .
+    image: catraca-web:local
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      DB_PATH: /data/catraca.db
+      GATEWAY_MODE: simulated
+      GATEWAY_DELAY_SCALE: "1"
+      PARTNER_API_KEY: catraca-partner-key-dev
+      SEED: "1"
+    volumes:
+      - catraca-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+      start_period: 2s
+    restart: "no"
+volumes:
+  catraca-data:

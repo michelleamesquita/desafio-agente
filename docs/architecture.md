@@ -48,7 +48,11 @@ module.exports = { name: 'events', register(app) { /* rotas, serviços, hooks */
 - `app.services` — registro de serviços (`app.services.events = {...}`);
 - `app.hooks.managePanels` — array de `{ order, render(ctx, event, state) -> html }` para a página de gestão;
 - `app.onStart` / `app.onStop` — arrays de funções (ex.: o agendador do gateway);
-- `app.handle(req, res)`, `app.listen(port)`, `app.close()`.
+- `app.start()` (roda `onStart`, idempotente), `app.handle(req, res)`, `app.listen(port, host)` (chama `start`; `port` 0 = efêmera, lida em `app.port`), `app.close()` (roda `onStop`, fecha servidor e banco);
+- `createApp(overrides)` aceita as chaves de `core/config.js` (`dbPath`, `gatewayDelayScale`, `partnerApiKey`, `seed`, ...) por cima do ambiente;
+- `ctx.body` é sempre um objeto (JSON ou formulário) ou `null` com `ctx.bodyInvalid === true` quando o JSON é malformado;
+- `router.add` com método+padrão repetido **substitui** a rota anterior (a última registrada vence; ex.: a vitrine da F04 substitui a home provisória da F01);
+- `test/helpers.js`: `startApp(overrides)` (app em memória, porta efêmera, gateway ×0.02), `Client` com cookie jar, `futureLocal(days)`.
 
 `src/features/index.js` lista os módulos na ordem de registro. **Cada feature adiciona uma linha nesse arquivo**
 (é o ponto onde merges paralelos podem conflitar; a resolução é manter todas as linhas).

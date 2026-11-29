@@ -8,7 +8,7 @@ Catraca vende ingressos para eventos pequenos. Este repositório é construído 
 |---|---|
 | Subir tudo (build, banco, seed) | `./scripts/up.sh` → produto e API em `http://localhost:3000` |
 | Derrubar tudo que a subida iniciou | `./scripts/down.sh` |
-| Gates (testes automatizados) | `./scripts/gates.sh` (sem Docker: `node --test test/`) |
+| Gates (testes automatizados) | `./scripts/gates.sh` (sem Docker: `npm test`) |
 | Zerar dados (remove o volume) | `./scripts/reset.sh` |
 | Rodar sem Docker (dev) | `PORT=3000 DB_PATH=./data/dev.db node src/server.js` (Node 24) |
 | Gateway rápido nos testes | `GATEWAY_DELAY_SCALE=0.02` (o padrão, `1`, segue o brief: 2–5 s e 30–40 s) |
