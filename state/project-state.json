@@ -23,8 +23,9 @@
       "id": "F03",
       "name": "Compra e gateway",
       "wave": 3,
-      "status": "pending",
-      "latestReport": null
+      "status": "done",
+      "latestReport": "docs/features/F03-compra-gateway/reports/2026-11-29-0946-eval-01.md",
+      "pr": "https://github.com/michelleamesquita/desafio-agente/pull/3"
     },
     {
       "id": "F04",
