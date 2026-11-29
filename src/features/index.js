@@ -5,4 +5,5 @@
 module.exports = [
   require('./access'),
   require('./events'),
+  require('./purchasing'),
 ];
