@@ -85,6 +85,7 @@ INDEX tickets(event_id, status), tickets(user_id), tickets(status, gateway_due_a
 
 IDs: `evt_` / `tkt_` / `usr_` + 8 caracteres base36. Código de ingresso: 8 caracteres de `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`.
 Datas: `starts_at` em epoch ms; formulários usam `datetime-local` interpretado em `-03:00`; a API devolve ISO 8601 com `-03:00`.
+Helpers: `core/dates.js` (`toIsoBr`, `formatBr`, `toLocalInput`, `parseDateTime`), `core/money.js` (`formatBRL`, `parsePriceToCents`).
 Dinheiro: sempre inteiro em centavos; exibição `R$ 1.234,56` (espaço comum).
 
 ## Serviços (interfaces entre features)
