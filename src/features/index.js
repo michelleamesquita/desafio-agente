@@ -7,4 +7,5 @@ module.exports = [
   require('./events'),
   require('./purchasing'),
   require('./storefront'),
+  require('./checkin'),
 ];
