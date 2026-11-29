@@ -9,4 +9,5 @@ module.exports = [
   require('./storefront'),
   require('./checkin'),
   require('./partner-api'),
+  require('./cancellation'),
 ];
