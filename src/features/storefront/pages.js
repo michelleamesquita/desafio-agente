@@ -4,6 +4,7 @@ const { formatBRL } = require('../../core/money');
 const { formatBr } = require('../../core/dates');
 
 const SOLD_OUT = 'Ingressos esgotados';
+const CARD_ERROR = 'Número do cartão inválido (16 dígitos)';
 
 /** Bloco de compra: formulario com cartao, ou o texto de esgotado quando nao ha vagas. */
 function buyBlock(event, available, { error = '' } = {}) {
@@ -14,7 +15,7 @@ function buyBlock(event, available, { error = '' } = {}) {
 <input name="cardNumber" inputmode="numeric" pattern="[0-9]{16}" maxlength="16" minlength="16" required autocomplete="off"></label>
 <button type="submit">Comprar ingresso</button>
 </form>
-<p><small>Cartões de teste: final 0001 aprova (em 2 a 5 s); final 0002 recusa (em 2 a 5 s); final 0003 confirma após 30 a 40 s. Ex.: 4000000000000001.</small></p>`;
+<p><small>Cartões de teste: final 0001 aprova (2 a 5 s); final 0002 recusa (2 a 5 s); final 0003 aprova (30 a 40 s); final 0004 recusa (30 a 40 s). Ex.: 4000000000000001.</small></p>`;
 }
 
 function eventSummary(event, available) {
@@ -40,4 +41,12 @@ ${available <= 0 ? `<p class="error"><strong>${SOLD_OUT}</strong></p>` : `<p><a 
   return layout({ title: 'Eventos', user, body });
 }
 
-module.exports = { SOLD_OUT, buyBlock, eventSummary, storefrontPage };
+/** Detalhe publico do evento com o bloco de compra. */
+function eventPage(user, event, available, opts = {}) {
+  const body = `${eventSummary(event, available)}
+${buyBlock(event, available, opts)}
+<p><a href="/">Voltar à vitrine</a></p>`;
+  return layout({ title: event.name, user, body });
+}
+
+module.exports = { SOLD_OUT, CARD_ERROR, buyBlock, eventSummary, storefrontPage, eventPage };
